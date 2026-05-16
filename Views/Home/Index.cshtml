@@ -1,0 +1,188 @@
+@{
+    ViewData["Title"] = "Dashboard Financeiro";
+    var saldo = (decimal)ViewBag.Saldo;
+}
+
+<div class="container py-4">
+    <div class="row align-items-center mb-5">
+        <div class="col">
+            <h1 class="h2 fw-bold mb-1 text-white">Olá! 👋</h1>
+            <p class="text-muted fs-5">Aqui está o resumo da sua saúde financeira.</p>
+        </div>
+        <div class="col-auto">
+            <div class="bg-white p-3 rounded-pill shadow-sm px-4 fw-bold text-dark border border-4 border-info">
+                📅 @DateTime.Now.ToString("MMMM, yyyy")
+            </div>
+        </div>
+    </div>
+
+    <!-- CARDS DE ALTO IMPACTO -->
+    <div class="row g-4 mb-5">
+        <div class="col-lg-4">
+            <div class="card h-100 shadow-lg border-0" style="background: linear-gradient(135deg, #059669 0%, #064e3b 100%);">
+                <div class="card-body p-4 text-white">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="fw-bold text-uppercase small opacity-75">Total Receitas</span>
+                        <span>💰</span>
+                    </div>
+                    <h2 class="display-6 fw-bold mb-3">@ViewBag.TotalReceitas.ToString("C2")</h2>
+                    
+                    @{
+                        var totalRec = (decimal)ViewBag.TotalReceitas;
+                        var totalDesp = (decimal)ViewBag.TotalDespesas;
+                        var pctGasto = totalRec > 0 ? (totalDesp / totalRec) * 100 : 0;
+                        if (pctGasto > 100) pctGasto = 100;
+                    }
+                    
+                    <div class="progress mb-2" style="height: 8px; background-color: rgba(255,255,255,0.2);">
+                        <div class="progress-bar bg-white" role="progressbar" style="width: @pctGasto.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%;"></div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small opacity-75">Ainda pode gastar:</span>
+                        <span class="fw-bold">@saldo.ToString("C2")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card h-100 shadow-lg border-0" style="background: linear-gradient(135deg, #e11d48 0%, #881337 100%);">
+                <div class="card-body p-4 text-white">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="fw-bold text-uppercase small opacity-75">Total Despesas</span>
+                        <span>💸</span>
+                    </div>
+                    <h2 class="display-5 fw-bold mb-0">@ViewBag.TotalDespesas.ToString("C2")</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card h-100 shadow-lg border-0" style="background: @(saldo >= 0 ? "linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%)" : "linear-gradient(135deg, #374151 0%, #111827 100%)");">
+                <div class="card-body p-4 text-white">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="fw-bold text-uppercase small opacity-75">Saldo Disponível</span>
+                        <span>🏦</span>
+                    </div>
+                    <h2 class="display-5 fw-bold mb-0">@saldo.ToString("C2")</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MONITORAMENTO DE LIMITES ESPECÍFICOS -->
+    <h4 class="fw-bold text-white mb-4">🎯 Monitoramento de Gastos</h4>
+    <div class="row g-4 mb-5">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg bg-dark border border-secondary">
+                <div class="card-body p-4">
+                    @{
+                        decimal limitePadrao = 1000m;
+                        decimal totalComb = (decimal)ViewBag.TotalCombustivel;
+                        var pctComb = limitePadrao > 0 ? (totalComb / limitePadrao) * 100 : 0;
+                        if (pctComb > 100) pctComb = 100;
+                        
+                        string GetBudgetColor(decimal valor, decimal limite) {
+                            if (limite <= 0) return "#28a745";
+                            var percent = (valor / limite) * 100;
+                            if (percent < 40) return "#28a745"; 
+                            if (percent < 70) return "#ffc107"; 
+                            if (percent < 90) return "#fd7e14"; 
+                            return "#dc3545"; 
+                        }
+                    }
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">⛽ Combustível</h5>
+                        <span class="text-white-50 small">Limite: @limitePadrao.ToString("C2")</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 12px; background-color: rgba(255,255,255,0.1); border-radius: 6px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             style="width: @pctComb.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%; background-color: @GetBudgetColor(totalComb, limitePadrao);">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="text-white-50 small d-block">Gasto:</span>
+                            <span class="fw-bold fs-5" style="color: @GetBudgetColor(totalComb, limitePadrao)">@totalComb.ToString("C2")</span>
+                        </div>
+                        <div class="text-end">
+                            <span class="text-white-50 small d-block">Pode gastar:</span>
+                            <span class="fw-bold fs-5 text-info">@((limitePadrao - totalComb).ToString("C2"))</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card border-0 shadow-lg bg-dark border border-secondary">
+                <div class="card-body p-4">
+                    @{
+                        decimal totalMerc = (decimal)ViewBag.TotalMercado;
+                        var pctMerc = limitePadrao > 0 ? (totalMerc / limitePadrao) * 100 : 0;
+                        if (pctMerc > 100) pctMerc = 100;
+                    }
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">🛒 Mercado</h5>
+                        <span class="text-white-50 small">Limite: @limitePadrao.ToString("C2")</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 12px; background-color: rgba(255,255,255,0.1); border-radius: 6px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             style="width: @pctMerc.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%; background-color: @GetBudgetColor(totalMerc, limitePadrao);">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="text-white-50 small d-block">Gasto:</span>
+                            <span class="fw-bold fs-5" style="color: @GetBudgetColor(totalMerc, limitePadrao)">@totalMerc.ToString("C2")</span>
+                        </div>
+                        <div class="text-end">
+                            <span class="text-white-50 small d-block">Pode gastar:</span>
+                            <span class="fw-bold fs-5 text-info">@((limitePadrao - totalMerc).ToString("C2"))</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DETALHE ADICIONAL -->
+    <div class="row g-4">
+        <div class="col-md-7">
+            <div class="card border-0 shadow-lg p-4 h-100 bg-dark border border-secondary">
+                <h5 class="fw-bold mb-4 text-white">💳 DETALHE DE CARTÕES</h5>
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-white mb-1 opacity-75">Fatura acumulada no período:</h6>
+                        <h1 class="display-4 fw-bold mb-0" style="color: #22d3ee;">@ViewBag.TotalCartoes.ToString("C2")</h1>
+                    </div>
+                    <a asp-controller="Cartoes" asp-action="Index" class="btn btn-info btn-lg rounded-pill px-5 fw-bold text-dark shadow">Ver Faturas</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-5">
+            <!-- DICA DO DIA COM FUNDO SÓLIDO PARA CONTRASTE MÁXIMO -->
+            <div class="card border-0 shadow-lg p-4 h-100 @(saldo < 0 ? "bg-warning" : "bg-success") shadow">
+                <div class="d-flex mb-3">
+                    <span class="fs-1 me-3">@(saldo < 0 ? "⚠️" : "💡")</span>
+                    <h4 class="fw-bold mb-0 text-dark">Dica do Dia</h4>
+                </div>
+                <p class="fs-5 text-dark fw-bold mb-0">
+                    @(saldo < 0 ? "ATENÇÃO! Suas despesas superaram suas receitas. Revise seus gastos em cartões imediatamente!" : "PARABÉNS! Suas contas estão em dia. Que tal investir uma parte desse saldo hoje?")
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-5 pt-4">
+        <div class="col-12 text-end">
+            <form asp-action="LimparBanco" method="post" onsubmit="return confirm('ATENÇÃO: Você tem certeza que deseja RESETAR COMPLETAMENTE TODAS as receitas, despesas e cartões? Essa ação NÃO PODE ser desfeita e não afetará seu usuário/senha.')">
+                <button type="submit" class="btn btn-link text-white-50 small text-decoration-none opacity-25 p-0 hover-opacity-100" style="font-size: 0.75rem;" title="Resetar todo o banco de dados">
+                    Resetar sistema
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

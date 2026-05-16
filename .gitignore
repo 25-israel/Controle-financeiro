@@ -1,0 +1,19 @@
+# Ignorar bancos de dados SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# Ignorar arquivos de configurações locais que podem conter segredos
+appsettings.json
+appsettings.Development.json
+secrets.json
+
+# Ignorar pastas de compilação do .NET
+bin/
+obj/
+
+# Ignorar pastas e arquivos temporários do Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo

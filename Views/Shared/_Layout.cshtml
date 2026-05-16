@@ -1,0 +1,87 @@
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<IdentityUser> SignInManager
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - contasapg</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/contasapg.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-light shadow-sm sticky-top mb-4">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="fs-4 me-2">💎</span> Financeiro 
+                </a>
+                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-end">
+                    <ul class="navbar-nav me-3">
+                        @if (SignInManager.IsSignedIn(User))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Home" asp-action="Index">📊 Resumo</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Receitas" asp-action="Index">💰 Receitas</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Despesas" asp-action="Index">💸 Despesas</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Cartoes" asp-action="Index">💳 Cartões</a>
+                            </li>
+                        }
+                    </ul>
+                    <partial name="_LoginPartial" />
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        @if (SignInManager.IsSignedIn(User))
+        {
+            <div class="container mb-4">
+                <div class="month-selector-card p-3 mb-5 mt-2">
+                    <form method="get" class="row g-2 align-items-center justify-content-center">
+                        <div class="col-auto">
+                            <span class="text-muted fw-bold me-2">Período:</span>
+                        </div>
+                        <div class="col-auto">
+                            <select name="mes" class="form-select form-select-sm rounded-pill border-0 bg-light px-3" onchange="this.form.submit()">
+                                @for (int i = 1; i <= 12; i++)
+                                {
+                                    <option value="@i" selected="@(ViewBag.MesAtual == i)">@System.Globalization.DateTimeFormatInfo.CurrentInfo.GetMonthName(i)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-auto">
+                            <select name="ano" class="form-select form-select-sm rounded-pill border-0 bg-light px-3" onchange="this.form.submit()">
+                                @for (int i = 2024; i <= 2027; i++)
+                                {
+                                    <option value="@i" selected="@(ViewBag.AnoAtual == i)">@i</option>
+                                }
+                            </select>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+
+    <main role="main" class="pb-3">
+        @RenderBody()
+    </main>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

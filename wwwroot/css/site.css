@@ -1,0 +1,126 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap');
+
+:root {
+    --bg-dark: #0f172a;
+    --card-bg: #1e293b;
+    --primary-accent: #38bdf8;
+    --success-accent: #4ade80;
+    --danger-accent: #f43f5e;
+    --text-main: #ffffff; /* Branco Puro */
+    --text-muted: #cbd5e1; /* Cinza bem claro (mais legível) */
+    --glass-accent: rgba(255, 255, 255, 0.1);
+}
+
+body {
+    font-family: 'Outfit', sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    overflow-x: hidden;
+}
+
+/* Navbar Ultra Moderna */
+.navbar {
+    background: rgba(15, 23, 42, 0.8) !important;
+    backdrop-filter: blur(15px);
+    border-bottom: 1px solid var(--glass-accent);
+    padding: 1.2rem 0;
+}
+
+.navbar-brand {
+    font-size: 1.5rem;
+    font-weight: 700;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.nav-link {
+    color: var(--text-muted) !important;
+    font-weight: 500;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.nav-link:hover {
+    color: var(--primary-accent) !important;
+    transform: translateY(-2px);
+}
+
+/* Seletor de Mês (Glassmorphism) */
+.month-selector-card {
+    background: var(--glass-accent);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(5px);
+    border-radius: 50px;
+}
+
+.form-select-sm {
+    background-color: transparent !important;
+    color: var(--text-main) !important;
+    border: none !important;
+    cursor: pointer;
+}
+
+/* Cards Premium */
+.card {
+    background-color: var(--card-bg);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 24px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+.card:hover {
+    border-color: rgba(56, 189, 248, 0.3);
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.4);
+}
+
+/* Tabelas em Dark Mode */
+.table {
+    color: var(--text-main);
+}
+
+.table th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--glass-accent) !important;
+}
+
+.table td {
+    padding: 1.2rem 0.75rem;
+    border-bottom: 1px solid var(--glass-accent) !important;
+}
+
+/* Garantir contraste em fundos claros */
+.bg-light, .bg-white, .alert-warning, .alert-success {
+    color: #1e293b !important;
+}
+
+.text-muted {
+    color: #94a3b8 !important;
+}
+
+.form-control {
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: white !important;
+}
+
+.form-control::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+/* Seletor de mês com texto claro */
+.month-selector-card select {
+    color: white !important;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+    border: none;
+}
+
+.btn-danger {
+    background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+    border: none;
+}

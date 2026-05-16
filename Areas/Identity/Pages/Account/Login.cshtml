@@ -1,0 +1,59 @@
+@page
+@model LoginModel
+
+@{
+    ViewData["Title"] = "Entrar";
+    Layout = "_Layout";
+}
+
+<div class="row justify-content-center align-items-center" style="min-height: 50vh;">
+    <div class="col-md-5">
+        <div class="card border-0 shadow-lg p-4">
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <span class="fs-1">💎</span>
+                    <h2 class="fw-bold mt-2">Bem-vindo de volta</h2>
+                    <p class="text-muted">Entre com suas credenciais para acessar</p>
+                </div>
+
+                <form id="account" method="post">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+                    
+                    <div class="form-floating mb-3">
+                        <input asp-for="Input.Email" class="form-control rounded-pill px-4" autocomplete="username" aria-required="true" placeholder="nome@exemplo.com" />
+                        <label asp-for="Input.Email" class="ms-3">E-mail</label>
+                        <span asp-validation-for="Input.Email" class="text-danger small ms-3"></span>
+                    </div>
+                    
+                    <div class="form-floating mb-4">
+                        <input asp-for="Input.Password" class="form-control rounded-pill px-4" autocomplete="current-password" aria-required="true" placeholder="senha" />
+                        <label asp-for="Input.Password" class="ms-3">Senha</label>
+                        <span asp-validation-for="Input.Password" class="text-danger small ms-3"></span>
+                    </div>
+
+                    <div class="mb-4 form-check ms-2">
+                        <label asp-for="Input.RememberMe" class="form-check-label text-muted">
+                            <input class="form-check-input" asp-for="Input.RememberMe" />
+                            @Html.DisplayNameFor(m => m.Input.RememberMe)
+                        </label>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button id="login-submit" type="submit" class="btn btn-primary btn-lg rounded-pill fw-bold py-3 shadow">Entrar</button>
+                    </div>
+
+                    <div class="text-center mt-4 pt-2">
+                        <p class="text-muted mb-0">
+                            Não tem uma conta? 
+                            <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl" class="text-primary fw-bold text-decoration-none">Criar uma agora</a>
+                        </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,429 @@
+@model IEnumerable<contasapg.Models.CartaoGasto>
+
+@{
+    ViewData["Title"] = "Cartões";
+
+    var resumoPorCartao = Model.GroupBy(x => x.NomeCartao.Trim().ToUpper())
+                               .Select(g => new { Nome = g.Key, Total = g.Sum(x => x.Valor) });
+
+    var totalCombustivel = Model.Where(x => x.Descricao.Contains("Combustivel", StringComparison.OrdinalIgnoreCase) || 
+                                           x.Descricao.Contains("Posto", StringComparison.OrdinalIgnoreCase))
+                                .Sum(x => x.Valor);
+    
+    var totalMercado = Model.Where(x => x.Descricao.Contains("Mercado", StringComparison.OrdinalIgnoreCase) || 
+                                      x.Descricao.Contains("Supermercado", StringComparison.OrdinalIgnoreCase))
+                            .Sum(x => x.Valor);
+
+    var totalPessoal = Model.Where(x => x.Descricao.Contains("Pessoal", StringComparison.OrdinalIgnoreCase) || 
+                                      x.Descricao.Contains("Lazer", StringComparison.OrdinalIgnoreCase) ||
+                                      x.Descricao.Contains("Saúde", StringComparison.OrdinalIgnoreCase) ||
+                                      x.Descricao.Contains("Farmacia", StringComparison.OrdinalIgnoreCase))
+                            .Sum(x => x.Valor);
+
+    decimal limitePadrao = 1000m;
+    decimal limitePessoal = 300m;
+
+    string GetCardColor(string name) {
+        var cartaoConfig = ((IEnumerable<contasapg.Models.Cartao>)ViewBag.MeusCartoes).FirstOrDefault(c => c.Nome.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (cartaoConfig != null) return cartaoConfig.CorHex;
+
+        name = name.ToLower();
+        if (name.Contains("nubank")) return "#8a05be";
+        if (name.Contains("itau") || name.Contains("itaú")) return "#ff7000";
+        if (name.Contains("inter")) return "#ff7a00";
+        if (name.Contains("sicoob")) return "#00ae9d";
+        if (name.Contains("bradesco") || name.Contains("santander")) return "#cc0000";
+        return "#1e293b";
+    }
+
+    string GetBudgetColor(decimal valor, decimal limite) {
+        if (limite <= 0) return "#28a745";
+        var percent = (valor / limite) * 100;
+        if (percent < 40) return "#28a745"; // Verde
+        if (percent < 70) return "#ffc107"; // Amarelo
+        if (percent < 90) return "#fd7e14"; // Laranja
+        return "#dc3545"; // Vermelho
+    }
+}
+
+<div class="container py-4">
+    <h2 class="mb-5 fw-bold text-white display-6">💳 Meus Cartões</h2>
+
+    <!-- RESUMO - CARDS TIPO BANCO -->
+    <div class="row mb-5 g-4">
+        @foreach (var config in (IEnumerable<contasapg.Models.Cartao>)ViewBag.MeusCartoes)
+        {
+            var cartaoAgrupado = resumoPorCartao.FirstOrDefault(c => c.Nome == config.Nome.ToUpper());
+            decimal totalFatura = cartaoAgrupado?.Total ?? 0;
+
+            // Calcula o período da fatura baseado no Mês Atual (que é o mês de VENCIMENTO).
+            DateTime dataVencimentoRef = new DateTime((int)ViewBag.AnoAtual, (int)ViewBag.MesAtual, 1);
+            
+            // Se o vencimento for maior que o fechamento, significa que ambos caem no mesmo mês
+            // Caso contrário (ex: fechamento 25, vencimento 5), o fechamento é do mês anterior
+            DateTime dataFechamentoAtual = config.DiaVencimento > config.DiaFechamento 
+                                            ? dataVencimentoRef 
+                                            : dataVencimentoRef.AddMonths(-1);
+                                            
+            DateTime dataFechamentoAnterior = dataFechamentoAtual.AddMonths(-1);
+
+            int diaF = Math.Min(config.DiaFechamento, DateTime.DaysInMonth(dataFechamentoAtual.Year, dataFechamentoAtual.Month));
+            int diaFA = Math.Min(config.DiaFechamento, DateTime.DaysInMonth(dataFechamentoAnterior.Year, dataFechamentoAnterior.Month));
+            
+            DateTime fimPeriodo = new DateTime(dataFechamentoAtual.Year, dataFechamentoAtual.Month, diaF);
+            DateTime inicioPeriodo = new DateTime(dataFechamentoAnterior.Year, dataFechamentoAnterior.Month, diaFA).AddDays(1);
+
+            int diaV = Math.Min(config.DiaVencimento, DateTime.DaysInMonth(dataVencimentoRef.Year, dataVencimentoRef.Month));
+            DateTime vencimento = new DateTime(dataVencimentoRef.Year, dataVencimentoRef.Month, diaV);
+
+            <div class="col-md-4">
+                <div class="card shadow-lg border-0 h-100" style="background: linear-gradient(135deg, @config.CorHex 0%, rgba(0,0,0,0.4) 100%);">
+                    <div class="card-body p-4 text-white">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h4 class="fw-bold mb-0" style="letter-spacing: 1px;">@config.Nome</h4>
+                            <button class="btn btn-sm btn-link text-white p-0 shadow-none fs-5" data-bs-toggle="modal" data-bs-target="#modalCartao" onclick="editarCartao(@config.Id, '@config.Nome', @config.DiaFechamento, @config.DiaVencimento, '@config.CorHex')">⚙️</button>
+                        </div>
+                        <p class="small text-white opacity-75 mb-3" style="font-size: 0.8rem;">
+                            📅 Período: @inicioPeriodo.ToString("dd/MM") a @fimPeriodo.ToString("dd/MM")<br/>
+                            🚨 Vencimento: @vencimento.ToString("dd/MM/yyyy")
+                        </p>
+                        <p class="small text-white opacity-75 mb-1">TOTAL DA FATURA</p>
+                        <h2 class="fw-bold mb-0">@totalFatura.ToString("C2")</h2>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Botão Adicionar Cartão -->
+        <div class="col-md-4">
+            <div class="card shadow-lg border-2 border-dashed border-secondary bg-dark h-100" style="cursor: pointer;" data-bs-toggle="modal" data-bs-target="#modalCartao" onclick="novoCartao()">
+                <div class="card-body p-4 text-white d-flex flex-column justify-content-center align-items-center text-center opacity-75 hover-opacity-100">
+                    <span class="fs-1 mb-2">➕</span>
+                    <h5 class="fw-bold mb-0">Configurar Novo Cartão</h5>
+                    <p class="small text-white-50 mt-2 mb-0">Definir fechamento e vencimento</p>
+                </div>
+            </div>
+        </div>
+
+        @foreach (var card in resumoPorCartao.Where(r => !((IEnumerable<contasapg.Models.Cartao>)ViewBag.MeusCartoes).Any(c => c.Nome.Equals(r.Nome, StringComparison.OrdinalIgnoreCase))))
+        {
+            <div class="col-md-4">
+                <div class="card shadow-lg border-0 h-100" style="background: linear-gradient(135deg, @GetCardColor(card.Nome) 0%, rgba(0,0,0,0.4) 100%); opacity: 0.8;">
+                    <div class="card-body p-4 text-white">
+                        <div class="d-flex justify-content-between align-items-start mb-4">
+                            <h4 class="fw-bold mb-0" style="letter-spacing: 1px;">@card.Nome</h4>
+                            <span class="fs-4">💳</span>
+                        </div>
+                        <p class="small text-warning mb-1">⚠️ Cartão Não Configurado</p>
+                        <p class="small text-white opacity-75 mb-1">TOTAL DA FATURA</p>
+                        <h2 class="fw-bold mb-0">@card.Total.ToString("C2")</h2>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- DASHBOARDS DE MONITORAMENTO -->
+    <div class="row mb-5 g-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-lg bg-dark border border-secondary h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">⛽ Combustível</h5>
+                        <span class="text-white-50">Limite: @limitePadrao.ToString("C2")</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 25px; background-color: rgba(255,255,255,0.1); border-radius: 12px; overflow: hidden;">
+                        @{
+                            var pctComb = (totalCombustivel / limitePadrao) * 100;
+                            if (pctComb > 100) pctComb = 100;
+                        }
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" 
+                             style="width: @pctComb.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%; background-color: @GetBudgetColor(totalCombustivel, limitePadrao);" 
+                             aria-valuenow="@totalCombustivel" 
+                             aria-valuemin="0" 
+                             aria-valuemax="@limitePadrao">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="text-white-50 small d-block">Gasto:</span>
+                            <span class="fw-bold fs-4" style="color: @GetBudgetColor(totalCombustivel, limitePadrao)">@totalCombustivel.ToString("C2")</span>
+                        </div>
+                        <div class="text-end">
+                            <span class="text-white-50 small d-block">Pode gastar:</span>
+                            <span class="fw-bold fs-4 text-info">@((limitePadrao - totalCombustivel).ToString("C2"))</span>
+                        </div>
+                    </div>
+                    <div class="text-center mt-2">
+                        <span class="text-white-50 small">@((totalCombustivel/limitePadrao).ToString("P0")) do limite utilizado</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-lg bg-dark border border-secondary h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">🛒 Mercado</h5>
+                        <span class="text-white-50">Limite: @limitePadrao.ToString("C2")</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 25px; background-color: rgba(255,255,255,0.1); border-radius: 12px; overflow: hidden;">
+                        @{
+                            var pctMerc = (totalMercado / limitePadrao) * 100;
+                            if (pctMerc > 100) pctMerc = 100;
+                        }
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" 
+                             style="width: @pctMerc.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%; background-color: @GetBudgetColor(totalMercado, limitePadrao);" 
+                             aria-valuenow="@totalMercado" 
+                             aria-valuemin="0" 
+                             aria-valuemax="@limitePadrao">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="text-white-50 small d-block">Gasto:</span>
+                            <span class="fw-bold fs-4" style="color: @GetBudgetColor(totalMercado, limitePadrao)">@totalMercado.ToString("C2")</span>
+                        </div>
+                        <div class="text-end">
+                            <span class="text-white-50 small d-block">Pode gastar:</span>
+                            <span class="fw-bold fs-4 text-info">@((limitePadrao - totalMercado).ToString("C2"))</span>
+                        </div>
+                    </div>
+                    <div class="text-center mt-2">
+                        <span class="text-white-50 small">@((totalMercado/limitePadrao).ToString("P0")) do limite utilizado</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-lg bg-dark border border-secondary h-100">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">👤 Pessoal</h5>
+                        <span class="text-white-50">Limite: @limitePessoal.ToString("C2")</span>
+                    </div>
+                    <div class="progress mb-3" style="height: 25px; background-color: rgba(255,255,255,0.1); border-radius: 12px; overflow: hidden;">
+                        @{
+                            var pctPes = (totalPessoal / limitePessoal) * 100;
+                            if (pctPes > 100) pctPes = 100;
+                        }
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" 
+                             style="width: @pctPes.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%; background-color: @GetBudgetColor(totalPessoal, limitePessoal);" 
+                             aria-valuenow="@totalPessoal" 
+                             aria-valuemin="0" 
+                             aria-valuemax="@limitePessoal">
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="text-white-50 small d-block">Gasto:</span>
+                            <span class="fw-bold fs-4" style="color: @GetBudgetColor(totalPessoal, limitePessoal)">@totalPessoal.ToString("C2")</span>
+                        </div>
+                        <div class="text-end">
+                            <span class="text-white-50 small d-block">Pode gastar:</span>
+                            <span class="fw-bold fs-4 text-info">@((limitePessoal - totalPessoal).ToString("C2"))</span>
+                        </div>
+                    </div>
+                    <div class="text-center mt-2">
+                        <span class="text-white-50 small">@((totalPessoal/limitePessoal).ToString("P0")) do limite utilizado</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FORMULÁRIO -->
+    <div class="card border-0 shadow-lg mb-5 bg-dark border border-secondary">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-4 text-white">Lançar Nova Compra</h5>
+            <form asp-action="Adicionar" method="post" class="row g-3">
+                <div class="col-md-3">
+                    <label class="text-white small fw-bold mb-1">Cartão</label>
+                    @{
+                        var listaCartoes = (IEnumerable<contasapg.Models.Cartao>)ViewBag.MeusCartoes;
+                    }
+                    @if (listaCartoes.Any())
+                    {
+                        <select name="nomeCartao" class="form-select form-select-lg bg-dark text-white border-secondary" required>
+                            <option value="">Selecione o Cartão...</option>
+                            @foreach (var cartao in listaCartoes)
+                            {
+                                <option value="@cartao.Nome">@cartao.Nome</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input type="text" name="nomeCartao" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="Ex: Sicoob" required>
+                    }
+                </div>
+                <div class="col-md-3">
+                    <label class="text-white small fw-bold mb-1">Descrição</label>
+                    <input type="text" name="descricao" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="Ex: Mercado" required>
+                </div>
+                <div class="col-md-2">
+                    <label class="text-white small fw-bold mb-1">Valor TOTAL da Compra</label>
+                    <input type="text" name="valorTotalTexto" class="form-control form-control-lg bg-dark text-white border-secondary" placeholder="Ex: 1339,74" required>
+                </div>
+                <div class="col-md-1">
+                    <label class="text-white small fw-bold mb-1">Parcelas</label>
+                    <input type="number" name="parcelas" class="form-control form-control-lg bg-dark text-white border-secondary" value="1" min="1">
+                </div>
+                <div class="col-md-2 d-flex align-items-center pt-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="recorrente" id="recorrente" value="true">
+                        <label class="form-check-label text-white fw-bold" for="recorrente">Recorrente?</label>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <label class="text-white small fw-bold mb-1">Data da Compra</label>
+                    <input type="date" name="data" class="form-control form-control-lg bg-dark text-white border-secondary" required>
+                </div>
+                <div class="col-12 mt-4">
+                    <button type="submit" class="btn btn-info btn-lg w-100 fw-bold text-dark shadow">REGISTRAR COMPRA</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TABELA -->
+    <div class="card border-0 shadow-lg bg-dark">
+        <div class="table-responsive p-3">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead>
+                    <tr class="text-muted border-bottom border-secondary">
+                        <th class="py-3 text-center" style="width: 80px;">PAGO?</th>
+                        <th class="py-3">CARTÃO</th>
+                        <th class="py-3">DESCRIÇÃO</th>
+                        <th class="py-3 text-center">PARCELA</th>
+                        <th class="py-3 text-end">VALOR</th>
+                        <th class="py-3 text-center">AÇÕES</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr class="border-bottom border-secondary @(item.Pago ? "opacity-50" : "")" style="background: rgba(255,255,255,0.02);">
+                            <td class="text-center py-3">
+                                <form asp-action="AlternarPago" method="post">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-link p-0 text-decoration-none shadow-none">
+                                        @if (item.Pago)
+                                        {
+                                            <span class="fs-4">✅</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fs-4 text-white-50">⬜</span>
+                                        }
+                                    </button>
+                                </form>
+                            </td>
+                            <td class="fw-bold py-3"><span class="badge" style="background-color: @GetCardColor(item.NomeCartao); font-size: 0.9rem;">@item.NomeCartao.ToUpper()</span></td>
+                             <td class="text-white py-3 @(item.Pago ? "text-decoration-line-through" : "")">@item.Descricao</td>
+                            <td class="text-center py-3">
+                                <span class="badge bg-secondary rounded-pill px-3">@item.ParcelaAtual / @item.TotalParcelas</span>
+                            </td>
+                            <td class="text-end fw-bold py-3 text-white fs-5">@item.Valor.ToString("C2")</td>
+                            <td class="text-center py-3">
+                                <div class="d-flex justify-content-center gap-2">
+                                    @if (item.ParcelaAtual < item.TotalParcelas)
+                                    {
+                                        <form asp-action="AdiantarParcela" method="post">
+                                            <input type="hidden" name="compraId" value="@item.CompraId" />
+                                            <input type="hidden" name="proximaParcela" value="@(item.ParcelaAtual + 1)" />
+                                            <input type="hidden" name="mesAtual" value="@ViewBag.MesAtual" />
+                                            <input type="hidden" name="anoAtual" value="@ViewBag.AnoAtual" />
+                                            <button type="submit" class="btn btn-sm btn-outline-info fw-bold px-3">⏭ Adiantar</button>
+                                        </form>
+                                    }
+                                    
+                                    <form asp-action="Excluir" method="post">
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary opacity-75 px-3" title="Excluir apenas este mês">Excluir</button>
+                                    </form>
+
+                                    @if (item.TotalParcelas > 1 || item.IsRecorrente)
+                                    {
+                                        <form asp-action="Excluir" method="post" onsubmit="return confirm('Deseja excluir TODOS os lançamentos (todas as parcelas) desta compra?')">
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <input type="hidden" name="excluirTudo" value="true" />
+                                            <button type="submit" class="btn btn-sm btn-danger px-3 shadow-sm">Resetar Lançamento</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE CARTÃO -->
+<div class="modal fade" id="modalCartao" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content bg-dark text-white border-secondary">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title fw-bold">Configurar Cartão</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="SalvarCartao" method="post">
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="cartaoId" value="0" />
+                    
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Nome do Cartão</label>
+                        <input type="text" class="form-control bg-dark text-white border-secondary" name="nome" id="cartaoNome" required />
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-bold">Dia de Fechamento</label>
+                            <input type="number" class="form-control bg-dark text-white border-secondary" name="diaFechamento" id="cartaoFechamento" min="1" max="31" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-bold">Dia de Vencimento</label>
+                            <input type="number" class="form-control bg-dark text-white border-secondary" name="diaVencimento" id="cartaoVencimento" min="1" max="31" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Cor do Cartão</label>
+                        <input type="color" class="form-control form-control-color bg-dark border-secondary w-100" name="corHex" id="cartaoCor" value="#1e293b" title="Escolha a cor do cartão">
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-info fw-bold text-dark">Salvar Configuração</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function novoCartao() {
+            document.getElementById('cartaoId').value = "0";
+            document.getElementById('cartaoNome').value = "";
+            document.getElementById('cartaoFechamento').value = "";
+            document.getElementById('cartaoVencimento').value = "";
+            document.getElementById('cartaoCor').value = "#1e293b";
+        }
+
+        function editarCartao(id, nome, fechamento, vencimento, cor) {
+            document.getElementById('cartaoId').value = id;
+            document.getElementById('cartaoNome').value = nome;
+            document.getElementById('cartaoFechamento').value = fechamento;
+            document.getElementById('cartaoVencimento').value = vencimento;
+            document.getElementById('cartaoCor').value = cor;
+        }
+    </script>
+}
